@@ -1,0 +1,40 @@
+name: register-school
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: register_school
+      POSTGRES_USER: register_school
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-register_local_dev}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U register_school -d register_school"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+  backend:
+    build: ../2.Code
+    environment:
+      PGHOST: db
+      PGDATABASE: register_school
+      PGUSER: register_school
+      PGPASSWORD: ${POSTGRES_PASSWORD:-register_local_dev}
+      PORT: 3000
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+  frontend:
+    build: ../1.Code
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:80"
+volumes:
+  postgres-data:
